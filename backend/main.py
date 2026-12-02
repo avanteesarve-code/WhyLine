@@ -14,17 +14,20 @@ import asyncio
 import contextlib
 import logging
 from contextlib import asynccontextmanager
+from typing import Any
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
 import detect
 import ingest
+import tools
 from config import Settings
 from config import settings as default_settings
 from models import (
     Attribution,
     Candle,
+    ChatRequest,
     anomaly_message,
     candle_message,
     hello_message,
@@ -32,6 +35,7 @@ from models import (
 from state import MarketState
 
 import attribute
+import chat
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
@@ -233,6 +237,28 @@ def create_app(
         return {
             "anomalies": [a.model_dump() for a in market.recent_anomalies(limit)]
         }
+
+    @app.get("/api/tools")
+    def tool_catalog() -> dict:
+        return {"tools": tools.TOOL_DEFINITIONS, "system_prompt": tools.SYSTEM_PROMPT}
+
+    @app.post("/api/tools/{name}")
+    async def run_tool(name: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
+        return await tools.execute_tool(name, body or {}, market)
+
+    @app.post("/api/chat")
+    async def chat_endpoint(request: Request) -> dict[str, str]:
+        try:
+            payload = ChatRequest.model_validate(await request.json())
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail="Invalid chat request.") from exc
+        try:
+            reply = await chat.reply(payload.messages, market, s)
+        except chat.ChatUnavailable as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except chat.ChatError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        return {"reply": reply}
 
     @app.websocket("/ws")
     async def ws_endpoint(ws: WebSocket) -> None:

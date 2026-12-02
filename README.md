@@ -170,6 +170,9 @@ into the Hugging Face cache); later runs reuse it.
 | `GET /api/symbols` | monitored symbols + interval |
 | `GET /api/history/{symbol}` | closed candles (+forming) and anomalies |
 | `GET /api/anomalies?limit=N` | newest anomalies across symbols, with attribution |
+| `GET /api/tools` | shared WhyLine tool catalog for chat/voice/MCP |
+| `POST /api/tools/{name}` | execute one WhyLine market tool |
+| `POST /api/chat` | Groq-backed tool-calling text chat |
 | `GET /ws` (WebSocket) | live `hello`/`candle`/`anomaly`/`attribution` feed |
 
 ## Run it
@@ -208,26 +211,44 @@ Isolation Forest (`IFOREST_BUFFER`, `IFOREST_MIN_BUFFER`,
 `NEWS_CACHE_TTL`, `NEWS_TIMEOUT`, `NEWS_FALLBACK_ENABLED`), sentiment
 (`SENTIMENT_ENABLED`, `SENTIMENT_MODEL`), `ATTRIBUTION_ENABLED`.
 
-## Finnhub API key configuration
+## API keys
 
-Real news needs a free Finnhub key (https://finnhub.io/dashboard).
-Put it in `backend/.env` (gitignored — never commit it):
+Put keys in `backend/.env` (gitignored — never commit real keys).
 
 ```bash
-FINNHUB_API_KEY=your_key_here
+FINNHUB_API_KEY=your_finnhub_key_here   # real news
+GROQ_API_KEY=your_groq_key_here         # text chat + voice agent
 ```
 
-`NEWS_API_KEY` is accepted as a legacy alias (`FINNHUB_API_KEY` takes
-precedence). Without a key the pipeline still works end-to-end but serves
-sample fallback headlines internally, which the UI does not render.
+`NEWS_API_KEY` is accepted as a legacy alias for `FINNHUB_API_KEY`. Without
+Finnhub, the pipeline still runs but sample headlines are never rendered in
+the UI. Without Groq, market data/anomalies still work, but `/api/chat` and
+the voice agent cannot call the model.
+
+## Voice agent
+
+```bash
+cd voice
+python -m venv venv && source venv/bin/activate   # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+python bot.py
+```
+
+The backend must be running. Open the dashboard and use the Ask/Voice panel,
+or Pipecat's local UI at `http://localhost:7860`. `voice/bot.py` uses the
+same backend `/api/tools` routes as text chat and MCP.
+
+## MCP server
+
+`backend/mcp_server.py` exposes the same read-only WhyLine tools over MCP and
+talks to the running backend via `WHYLINE_URL` (default `http://localhost:8000`).
 
 ## Security
 
-- The real key lives **only** in `backend/.env`, which is gitignored
-  (`.gitignore: .env`) and never transmitted: it is sent solely in the
-  server-side `X-Finnhub-Token` request header, never in URLs, API
-  responses, WebSocket messages, frontend code, logs, or commits.
-- `Settings` hides the key from `repr`; tests assert it never appears in
+- Real keys live **only** in `backend/.env` (gitignored). Finnhub is called
+  with `X-Finnhub-Token` server-side; Groq keys are used server-side only.
+  Keys are never sent in frontend code, WebSocket messages, or committed files.
+- `Settings` hides secrets from `repr`; tests assert keys never appear in
   REST/WebSocket payloads.
 
 ## Tests
@@ -257,6 +278,8 @@ Full results and measured latencies: `docs/evaluation_report.md`.
   and sentiment accuracy are not reported (marked N/A in the evaluation).
 - Attribution latency is seconds (Finnhub + FinBERT), intentionally
   asynchronous so the 1-minute feed never stalls.
+- Text chat and voice need a Groq key; they share read-only backend tools and
+  can report only tool-backed market/news facts.
 - News is temporally associated context, never proof of causation.
 
 ## Screenshots

@@ -120,6 +120,12 @@ class Settings:
     # headlines in the background after a live anomaly is broadcast.
     attribution_enabled: bool = True
 
+    groq_api_key: str | None = field(default=None, repr=False)
+    groq_chat_model: str = "openai/gpt-oss-120b"
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    chat_timeout: float = 60.0
+    chat_tool_rounds: int = 4
+
     @property
     def finnhub_api_key(self) -> str | None:
         """Alias for the Finnhub token (FINNHUB_API_KEY, legacy NEWS_API_KEY).
@@ -188,6 +194,14 @@ class Settings:
             or cls.sentiment_model,
             attribution_enabled=_env_flag(
                 os.getenv("ATTRIBUTION_ENABLED"), cls.attribution_enabled
+            ),
+            groq_api_key=_env_api_key(os.getenv("GROQ_API_KEY")),
+            groq_chat_model=(os.getenv("GROQ_CHAT_MODEL") or "").strip()
+            or cls.groq_chat_model,
+            groq_base_url=os.getenv("GROQ_BASE_URL", cls.groq_base_url),
+            chat_timeout=float(os.getenv("CHAT_TIMEOUT", cls.chat_timeout)),
+            chat_tool_rounds=int(
+                os.getenv("CHAT_TOOL_ROUNDS", cls.chat_tool_rounds)
             ),
         )
 

@@ -3,6 +3,7 @@ import { Toaster, toast } from 'sonner'
 import AnomalyLog from './AnomalyLog'
 import ChartPanel from './ChartPanel'
 import type { JumpRequest } from './ChartPanel'
+import ChatPanel from './ChatPanel'
 import CommandPalette from './CommandPalette'
 import Tip from './Tip'
 import Watchlist from './Watchlist'
@@ -197,6 +198,15 @@ export default function App() {
             <span>Jump to…</span>
             <kbd>⌘K</kbd>
           </button>
+          <a
+            className="search-button"
+            href="http://localhost:7860"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Open voice agent"
+          >
+            Voice
+          </a>
           <span className="feed-meta">
             Binance · {marketStore.interval} klines
           </span>
@@ -245,7 +255,10 @@ export default function App() {
             </div>
           </section>
         )}
-        <AnomalyLog onJump={handleJump} filter={logFilter} onFilter={setLogFilter} />
+        <div className="side-stack">
+          <AnomalyLog onJump={handleJump} filter={logFilter} onFilter={setLogFilter} />
+          <ChatPanel symbol={active} onJump={handleJump} />
+        </div>
       </main>
 
       <CommandPalette

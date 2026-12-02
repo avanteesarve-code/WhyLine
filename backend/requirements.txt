@@ -10,6 +10,7 @@ python-dotenv
 pydantic
 transformers
 torch
+mcp
 
 # dev / tests
 pytest
